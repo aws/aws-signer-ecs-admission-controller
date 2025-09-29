@@ -1,0 +1,31 @@
+{
+  "name": "aws-signer-ecs-admission-controller",
+  "version": "0.1",
+  "license": "Apache 2.0",
+  "main": "./dist/main.js",
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "prebuild": "npm run format",
+    "clean": "rm -rf build dist node_modules",
+    "watch": "tsc -w",
+    "prepare": "npm run-script build",
+    "lint": "eslint --cache 'src/**/*.ts' && prettier --list-different --cache .",
+    "format": "eslint --fix --cache 'src/**/*.ts' && prettier --write --cache .",
+    "build": "tsc",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@tsconfig/node22": "^22.0.0",
+    "@types/node": "^22.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.5.0"
+  },
+  "peerDependencies": {}
+}
