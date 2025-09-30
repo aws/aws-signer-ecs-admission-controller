@@ -43,7 +43,7 @@ const ecsClient = new ECSClient();
  * Performs one-time initialization functions
  */
 function setup() {
-  // Notation setup
+  // Set up the Notation installation based on feature flags
   setupNotation();
 
   // Validation for other feature flags
@@ -61,14 +61,10 @@ setup();
 export async function handler(event: ECSEvent, context: LambdaContext) {
   console.debug(JSON.stringify(event, null, 2));
 
-  // Validate that the incoming event is well-formed
-  const requiredVars = ['serviceArn', 'targetServiceRevisionArn'];
-  for (const varName of requiredVars) {
-    if (!(varName in event.executionDetails)) {
-      const errorMessage = `Event is missing required ${varName}`;
-      console.error(errorMessage);
-      throw new Error(errorMessage);
-    }
+  if (!event?.executionDetails?.targetServiceRevisionArn) {
+    const errorMessage = `Event is missing required attribute 'targetServiceRevisionArn'`;
+    console.error(errorMessage);
+    throw new Error(errorMessage);
   }
 
   // Get the list of images to be deployed from the ECS deployment event
@@ -97,50 +93,55 @@ export async function handler(event: ECSEvent, context: LambdaContext) {
 }
 
 function getRegistryFromImageUrl(imageUrl: string): string {
-  // Handle format: registry/repository:tag or registry/repository@digest
-  // TODO Handle some other formats, including the Docker-specific format
   const parts = imageUrl.split('/');
-  return parts[0];
+  if (parts.length === 1) {
+    // Special case: images without an explicit registry are assumed to be part of docker.io
+    // Note that this registry is unsupported by the default Notation installation
+    return 'docker.io';
+  } else {
+    // Handle format: registry/repository:tag or registry/repository@digest
+    return parts[0];
+  }
 }
 
 async function getImageDetails(serviceRevisionArn: string) {
   console.info(`Retrieving Service Revision details for ${serviceRevisionArn}`);
-  let taskDefinitionArn: string;
   try {
+    let taskDefinitionArn: string;
     const describeServiceRevisionsResponse = await ecsClient.send(
       new DescribeServiceRevisionsCommand({
         serviceRevisionArns: [serviceRevisionArn],
       })
     );
     taskDefinitionArn = describeServiceRevisionsResponse.serviceRevisions?.[0]?.taskDefinition ?? '';
+
+    console.info(`Retrieving Task Definition from ${taskDefinitionArn}`);
+    const containerImageList: ContainerImage[] = [];
+    const response = await ecsClient.send(
+      new DescribeTaskDefinitionCommand({
+        taskDefinition: taskDefinitionArn,
+      })
+    );
+
+    const containerDefinitions = response.taskDefinition?.containerDefinitions ?? [];
+    console.info(`Retrieved ${containerDefinitions.length} containers in task definition`);
+
+    for (const container of containerDefinitions) {
+      if (container.name && container.image) {
+        containerImageList.push({
+          name: container.name,
+          imageUrl: container.image,
+        });
+      } else {
+        console.error(`Error reading container definition from service revision: ${container}`);
+      }
+    }
+
+    return containerImageList;
   } catch (e) {
-    console.error(`Error retrieving service revision: ${e}`);
+    console.error('Encountered an error fetching image details from ECS', e);
     throw e;
   }
-
-  console.info(`Retrieving Task Definition from ${taskDefinitionArn}`);
-  const containerImageList: ContainerImage[] = [];
-  const response = await ecsClient.send(
-    new DescribeTaskDefinitionCommand({
-      taskDefinition: taskDefinitionArn,
-    })
-  );
-
-  const containerDefinitions = response.taskDefinition?.containerDefinitions ?? [];
-  console.info(`Retrieved ${containerDefinitions.length} containers in task definition`);
-
-  for (const container of containerDefinitions) {
-    if (container.name && container.image) {
-      containerImageList.push({
-        name: container.name,
-        imageUrl: container.image,
-      });
-    } else {
-      // TODO How to handle this case?
-    }
-  }
-
-  return containerImageList;
 }
 
 interface ValidationResult {
@@ -202,7 +203,11 @@ async function validateContainerImages(containerImageList: ContainerImage[]) {
   }
 
   // Sort results into expected structure
-  const passedValidation = results.filter((r) => r.success).map((r) => r.image);
+  const passedValidation = results
+    .filter((r) => r.success)
+    .map((r) => ({
+      image: r.image,
+    }));
   const failedValidation = results
     .filter((r) => !r.success)
     .map((r) => ({

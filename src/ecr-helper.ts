@@ -55,10 +55,10 @@ export async function fetchEcrCredentials(registryUrl: string) {
       throw new Error(`Failed to get ECR authorization token for registry ${registryUrl}`);
     }
 
-    // Decode the authorization token (it's base64 encoded "AWS:password")
+    // Decode the authorization token to make it usable by Notation
     const token = Buffer.from(authData.authorizationToken, 'base64').toString('utf-8');
-    const password = token.split(':')[1];
-    ecrCredentialsCache.set(registryUrl, 'AWS', password);
+    const [username, password] = token.split(':');
+    ecrCredentialsCache.set(registryUrl, username, password);
 
     console.debug(`Successfully authenticated to ECR registry: ${registryUrl}`);
     return ecrCredentialsCache.get(registryUrl)!;
