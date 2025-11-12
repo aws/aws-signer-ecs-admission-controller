@@ -19,12 +19,9 @@ The admission controller supports configuration through environment variables:
   - `LOG_ON_FAILURE`: Failures will be logged, but the ECS deployment will be allowed to proceed
 - `TRUSTED_SIGNING_PROFILES`: Comma-separated list of one or more AWS Signer signing profile ARNs
   - This MUST be set unless a custom Notation implementation is provided.
-- `REVOCATION_MODE`: Sets whether to run real-time revocation checks or not
-  - `ENABLED`: The admission controller will check for signature revocation; requires access to call AWS Signer (default)
-  - `DISABLED`: The admission controller will not check for signature revocation
 - `NOTATION_PATH`: Path to custom Notation installation (see "Registry Authentication" below)
 
-**Note**: The `NOTATION_PATH` flag is incompatible with the `TRUSTED_SIGNING_PROFILES` and `REVOCATION_MODE` flags. The admission controller will fail to start if it finds conflicting configuration.
+**Note**: The `NOTATION_PATH` flag is incompatible with the `TRUSTED_SIGNING_PROFILES` flag. The admission controller will fail to start if it finds conflicting configuration.
 
 ## Registry Authentication
 
