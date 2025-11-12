@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { ECSClient, DescribeTaskDefinitionCommand, DescribeServiceRevisionsCommand } from '@aws-sdk/client-ecs';
-import { execSync } from 'child_process';
+import { execSync, SpawnSyncReturns } from 'child_process';
 import { fetchEcrCredentials, getCachedEcrCredentials } from './ecr-helper';
 import { setupNotation, getNotationPath } from './notation-helper';
 import { Flags, FailureBehaviors } from './flags';
@@ -74,7 +74,7 @@ export async function handler(event: ECSEvent, context: LambdaContext) {
   try {
     const verificationResult = await validateContainerImages(imageDetails);
     if (verificationResult.failedValidation.length > 0) {
-      console.info(`One or more images failed validation. Failed images: ${verificationResult.failedValidation}`);
+      console.warn(`One or more images failed verification. Failure behavior of ${failureBehavior} will be triggered.`);
 
       if (failureBehavior === FailureBehaviors.BLOCK_ON_FAILURE) {
         console.info('Sending hookStatus FAILED back to ECS');
@@ -175,7 +175,7 @@ async function validateContainerImages(containerImageList: ContainerImage[]) {
       }
 
       // Build Notation verify command, adding ECR credentials if available
-      let verifyCmd = `cd /tmp/ && ${getNotationPath()} verify "${image.imageUrl}"`;
+      let verifyCmd = `cd /tmp/ && ${getNotationPath()} verify "${image.imageUrl}" -v`;
       if (isEcrPrivateImage) {
         let credentials = getCachedEcrCredentials(registry);
         if (!credentials) {
@@ -190,15 +190,28 @@ async function validateContainerImages(containerImageList: ContainerImage[]) {
       console.info(`Verification successful for ${image.imageUrl}: ${output.trim()}`);
 
       results.push({ image, success: true });
-    } catch (error: any) {
-      const errorMessage = error.stderr || error.message || 'Unknown verification error';
-      console.info(`Verification failed for ${image.imageUrl}: ${errorMessage}`);
+    } catch (e: any) {
+      const execError = e as SpawnSyncReturns<string>;
+      const errorMessage = execError.stderr;
+      if (errorMessage.includes(`signature verification failed`)
+            // Verification failures from the Signer plugin are difficult to distinguish just from the message
+            && !errorMessage.includes('GetRevocationStatus call failed with error')) {
+        // This indicates that Notation successfully completed the verification operation, but the image is not trusted. This
+        // could be because it isn't signed, because the signature is invalid, or because the signing profile used is not
+        // included in the trust policy.
+        console.info(`Verification failed for ${image.imageUrl}`);
 
-      results.push({
-        image,
-        success: false,
-        errorDetails: errorMessage,
-      });
+        results.push({
+          image,
+          success: false,
+          errorDetails: errorMessage,
+        });
+      } else {
+        // Notation threw an unexpected error. This could be due to a variety of issues, such as a misconfigured Notation installation
+        // or missing IAM permissions to call AWS Signer. We want these errors to be surfaced so they can be fixed.
+        console.error(`Encountered unexpected error when attempting to verify ${image.imageUrl}; message is: ${execError.stderr}`);
+        throw e;
+      }
     }
   }
 
