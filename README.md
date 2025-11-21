@@ -6,9 +6,7 @@ The admission controller uses [Notation](https://github.com/notaryproject/notati
 
 ## Getting Started
 
-To use the AWS Signer admission controller for ECS, please refer to the [AWS Signer documentation]().
-
-TODO: Instructions on deploying the admission controller & integrating with ECS
+To use the AWS Signer admission controller for ECS, please refer to this blog post: https://aws.amazon.com/blogs/containers/streamline-container-image-signatures-with-amazon-ecr-managed-signing/
 
 ## Configuration
 
@@ -28,8 +26,8 @@ The admission controller supports configuration through environment variables:
 By default, the admission controller supports verifying images stored in ECR private registries. The admission controller can verify images in any ECR private registry that the Lambda function can access through IAM and network controls.
 
 To verify images stored in non-ECR repositories, you will need to provide a custom Notation installation as an additional layer in the Lambda function.
-1. Create a Lambda layer containing your custom Notation installation, including whatever support for registry authentication you need. Note that your trust policy and trust store will need to support AWS Signer-generated signatures as described [here]() (TODO).
-2. Add the Lambda layer to the admission controller function. This will make the files in the layer available under '/opt` (see [Lambda layer documentation](https://docs.aws.amazon.com/lambda/latest/dg/packaging-layers.html)).
+1. Create a Lambda layer containing your custom Notation installation, including whatever support for registry authentication you need. Note that your trust policy and trust store will need to support AWS Signer-generated signatures as described [here]() (https://docs.aws.amazon.com/signer/latest/developerguide/image-signing-prerequisites.html).
+2. Add the Lambda layer to the admission controller function. This will make the files in the layer available under `/opt` (see [Lambda layer documentation](https://docs.aws.amazon.com/lambda/latest/dg/packaging-layers.html)).
 3. Set the `NOTATION_PATH` environment variable to the configured location. The admission controller will now use the custom installation instead of any built-in one.
 
 ## Security Disclosures
