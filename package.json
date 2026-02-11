@@ -17,8 +17,8 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@aws-sdk/client-ecs": "^3.0.0",
-    "@aws-sdk/client-ecr": "^3.0.0"
+    "@aws-sdk/client-ecs": "^3.987.0",
+    "@aws-sdk/client-ecr": "^3.987.0"
   },
   "devDependencies": {
     "@tsconfig/node22": "^22.0.0",
